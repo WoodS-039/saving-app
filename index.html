@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ガマン貯金</title>
+
+  <!-- PWA / iOSホーム画面対応 -->
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#FFFFFF">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="ガマン貯金">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+
+  <style>
+    :root {
+      --bg-color: #F5F6F8;
+      --surface-color: #FFFFFF;
+      --text-primary: #1E293B;
+      --text-secondary: #64748B;
+      --accent-color: #3B82F6;
+      --accent-hover: #2563EB;
+      --pink-accent: #EC4899;
+      --gold-accent: #F59E0B;
+      --border-color: #E2E8F0;
+      --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 6px 16px rgba(15, 23, 42, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-primary);
+      padding-top: 112px;
+      padding-bottom: 48px;
+      min-height: 100vh;
+    }
+
+    /* 固定ヘッダー */
+    header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      background-color: var(--surface-color);
+      border-bottom: 1px solid var(--border-color);
+      z-index: 100;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .header-inner {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 10px 16px 12px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .nav-arrow {
+      width: 34px;
+      height: 34px;
+      border: 1px solid var(--border-color);
+      background: var(--surface-color);
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s;
+    }
+
+    .nav-arrow:active {
+      background: #F1F5F9;
+    }
+
+    .header-center-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .current-month {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .goal-btn {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-color);
+      background: #EFF6FF;
+      border: 1px solid #BFDBFE;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .goal-btn:active {
+      background: #DBEAFE;
+    }
+
+    .header-bottom {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding-top: 6px;
+      border-top: 1px dashed var(--border-color);
+    }
+
+    .header-bottom-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .header-bottom-value {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* メインコンテナ */
+    main {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    /* 貯金箱ビジュアルエリア */
+    .piggy-section {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin: 8px 0 24px;
+    }
+
+    .piggy-wrapper {
+      position: relative;
+      width: 240px;
+      height: 240px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .piggy-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+      transition: transform 0.2s ease;
+    }
+
+    .piggy-amount-overlay {
+      position: absolute;
+      top: 53%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: #FFFFFF;
+      font-size: 30px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+      white-space: nowrap;
+      pointer-events: none;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 貯金箱揺れアニメーション */
+    @keyframes piggyShake {
+      0% { transform: scale(1) rotate(0deg); }
+      20% { transform: scale(1.06) rotate(-4deg); }
+      40% { transform: scale(1.08) rotate(4deg); }
+      60% { transform: scale(1.05) rotate(-3deg); }
+      80% { transform: scale(1.02) rotate(2deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+
+    .shake {
+      animation: piggyShake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+    }
+
+    /* 飛び込むコイン */
+    .flying-coin {
+      position: fixed;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #FDE047, #F59E0B);
+      border: 2px solid #D97706;
+      color: #78350F;
+      font-weight: 900;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      pointer-events: none;
+      box-shadow: 0 4px 10px rgba(245, 158, 11, 0.4);
+    }
+
+    /* セクション共通 */
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .add-item-btn {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent-color);
+      background: var(--surface-color);
+      border: 1px solid var(--border-color);
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .add-item-btn:active {
+      background: #F1F5F9;
+    }
+
+    /* 今日のガマン記録（横2列グリッド） */
+    .gaman-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+
+    .gaman-card {
+      position: relative;
+      background: var(--surface-color);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 16px 12px 14px;
+      text-align: center;
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+      touch-action: manipulation;
+    }
+
+    .gaman-card:active {
+      transform: scale(0.97);
+      background-color: #F8FAFC;
+    }
+
+    /* 長押しドラッグ中のスタイル */
+    .gaman-card.dragging-source {
+      opacity: 0.35;
+      border: 2px dashed var(--accent-color);
+    }
+
+    .drag-clone {
+      position: fixed;
+      z-index: 1000;
+      pointer-events: none;
+      transform: scale(1.05);
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+      opacity: 0.95;
+      border: 2px solid var(--accent-color);
+    }
+
+    .card-delete-btn {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: none;
+      background: #F1F5F9;
+      color: #64748B;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 2;
+    }
+
+    .card-delete-btn:active {
+      background: #FEE2E2;
+      color: #EF4444;
+    }
+
+    .gaman-label {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+      padding-right: 12px;
+      padding-left: 12px;
+      word-break: keep-all;
+    }
+
+    .gaman-amount {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--accent-color);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hint-text {
+      font-size: 11px;
+      color: var(--text-secondary);
+      text-align: right;
+      margin-top: -20px;
+      margin-bottom: 24px;
+    }
+
+    /* 今月のガマン履歴 */
+    .history-section {
+      background: var(--surface-color);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .history-list {
+      list-style: none;
+      margin-top: 8px;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid #F1F5F9;
+    }
+
+    .history-item:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .history-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .history-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .history-date {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .history-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .history-amount {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .history-del-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: none;
+      background: #F1F5F9;
+      color: #64748B;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .history-del-btn:active {
+      background: #FEE2E2;
+      color: #EF4444;
+    }
+
+    .empty-state {
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-secondary);
+      padding: 20px 0 8px;
+    }
+
+    /* モーダル共通 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 200;
+    }
+
+    .modal-backdrop.active {
+      display: flex;
+    }
+
+    .modal-box {
+      background: var(--surface-color);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 340px;
+      padding: 20px;
+      box-shadow: 0 20px 35px rgba(15, 23, 42, 0.18);
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 14px;
+      color: var(--text-primary);
+    }
+
+    .modal-desc {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .form-input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      font-size: 15px;
+      outline: none;
+      user-select: text;
+    }
+
+    .form-input:focus {
+      border-color: var(--accent-color);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 18px;
+    }
+
+    .btn-cancel {
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      background: var(--surface-color);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: none;
+      background: var(--accent-color);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-danger {
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: none;
+      background: #EF4444;
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 固定ヘッダー -->
+  <header>
+    <div class="header-inner">
+      <div class="header-top">
+        <button class="nav-arrow" id="prevMonthBtn" aria-label="前月">＜</button>
+        <div class="header-center-group">
+          <span class="current-month" id="currentMonthLabel">2026年12月</span>
+          <button class="goal-btn" id="openGoalModalBtn">節約目標</button>
+        </div>
+        <button class="nav-arrow" id="nextMonthBtn" aria-label="翌月">＞</button>
+      </div>
+      <div class="header-bottom">
+        <span class="header-bottom-label">今月の節約金額</span>
+        <span class="header-bottom-value" id="headerTotalAmount">0円</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- 中央：豚の貯金箱 -->
+    <section class="piggy-section">
+      <div class="piggy-wrapper" id="piggyWrapper">
+        <img src="img_piggy-bank-pink.png" alt="貯金箱" class="piggy-img" id="piggyImg">
+        <div class="piggy-amount-overlay" id="piggyAmountText">0円</div>
+      </div>
+    </section>
+
+    <!-- 今日のガマン記録 -->
+    <div class="section-header">
+      <h2 class="section-title">今日のガマン記録</h2>
+      <button class="add-item-btn" id="openAddModalBtn">＋ 項目追加</button>
+    </div>
+
+    <div class="gaman-grid" id="gamanGrid"></div>
+    <p class="hint-text">※ボタン長押しで並び替えできます</p>
+
+    <!-- 今月のガマン履歴 -->
+    <section class="history-section">
+      <div class="section-header" style="margin-bottom: 4px;">
+        <h2 class="section-title">今月のガマン履歴</h2>
+      </div>
+      <ul class="history-list" id="historyList"></ul>
+    </section>
+  </main>
+
+  <!-- 節約目標設定モーダル -->
+  <div class="modal-backdrop" id="goalModal">
+    <div class="modal-box">
+      <h3 class="modal-title">今月の節約目標を設定</h3>
+      <div class="form-group">
+        <label class="form-label" for="goalInput">目標金額（円）</label>
+        <input type="number" id="goalInput" class="form-input" placeholder="例: 20000" step="500" min="0">
+      </div>
+      <div class="modal-actions">
+        <button class="btn-cancel" id="closeGoalModalBtn">キャンセル</button>
+        <button class="btn-primary" id="saveGoalBtn">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 項目追加モーダル -->
+  <div class="modal-backdrop" id="addModal">
+    <div class="modal-box">
+      <h3 class="modal-title">ガマン項目を追加</h3>
+      <div class="form-group">
+        <label class="form-label" for="itemNameInput">項目名</label>
+        <input type="text" id="itemNameInput" class="form-input" placeholder="例: コンビニをガマン">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="itemAmountInput">金額（円）</label>
+        <input type="number" id="itemAmountInput" class="form-input" placeholder="例: 500" step="100" min="1">
+      </div>
+      <div class="modal-actions">
+        <button class="btn-cancel" id="closeAddModalBtn">キャンセル</button>
+        <button class="btn-primary" id="saveItemBtn">追加</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 削除確認モーダル -->
+  <div class="modal-backdrop" id="confirmModal">
+    <div class="modal-box">
+      <h3 class="modal-title" id="confirmTitle">削除の確認</h3>
+      <p class="modal-desc" id="confirmDesc">この項目を削除しますか？</p>
+      <div class="modal-actions">
+        <button class="btn-cancel" id="cancelConfirmBtn">キャンセル</button>
+        <button class="btn-danger" id="executeConfirmBtn">削除する</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // フォールバック用SVG（画像未配置時用）
+    const FALLBACK_PINK_SVG = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+        <ellipse cx="120" cy="132" rx="88" ry="70" fill="#F472B6"/>
+        <circle cx="195" cy="128" r="22" fill="#F9A8D4"/>
+        <circle cx="192" cy="123" r="3.5" fill="#BE185D"/>
+        <circle cx="202" cy="123" r="3.5" fill="#BE185D"/>
+        <path d="M68 78 L54 46 L92 66 Z" fill="#EC4899"/>
+        <rect x="74" y="184" width="22" height="28" rx="8" fill="#DB2777"/>
+        <rect x="142" y="184" width="22" height="28" rx="8" fill="#DB2777"/>
+        <rect x="98" y="64" width="44" height="7" rx="3.5" fill="#9D174D"/>
+        <circle cx="164" cy="108" r="5" fill="#1E293B"/>
+      </svg>
+    `);
+
+    const FALLBACK_GOLD_SVG = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+        <ellipse cx="120" cy="132" rx="88" ry="70" fill="#FBBF24"/>
+        <circle cx="195" cy="128" r="22" fill="#FDE68A"/>
+        <circle cx="192" cy="123" r="3.5" fill="#92400E"/>
+        <circle cx="202" cy="123" r="3.5" fill="#92400E"/>
+        <path d="M68 78 L54 46 L92 66 Z" fill="#F59E0B"/>
+        <rect x="74" y="184" width="22" height="28" rx="8" fill="#D97706"/>
+        <rect x="142" y="184" width="22" height="28" rx="8" fill="#D97706"/>
+        <rect x="98" y="64" width="44" height="7" rx="3.5" fill="#78350F"/>
+        <circle cx="164" cy="108" r="5" fill="#1E293B"/>
+      </svg>
+    `);
+
+    // 初期データ
+    const DEFAULT_BUTTONS = [
+      { id: 'btn_1', label: '外食をガマン', amount: 1000 },
+      { id: 'btn_2', label: '外食をガマン', amount: 1500 },
+      { id: 'btn_3', label: '銭湯をガマン', amount: 700 },
+      { id: 'btn_4', label: 'マッサージをガマン', amount: 9000 }
+    ];
+
+    const STORAGE_KEYS = {
+      BUTTONS: 'gaman_buttons_v3',
+      RECORDS: 'gaman_records_v3',
+      GOALS: 'gaman_goals_v3'
+    };
+
+    // アプリ状態
+    const now = new Date();
+    let currentYear = now.getFullYear();
+    let currentMonth = now.getMonth() + 1;
+
+    let buttons = JSON.parse(localStorage.getItem(STORAGE_KEYS.BUTTONS)) || DEFAULT_BUTTONS;
+    let recordsByMonth = JSON.parse(localStorage.getItem(STORAGE_KEYS.RECORDS)) || {};
+    let goalsByMonth = JSON.parse(localStorage.getItem(STORAGE_KEYS.GOALS)) || {};
+
+    let displayedAmount = 0;
+    let countAnimId = null;
+    let pendingConfirmAction = null;
+
+    // DOM要素
+    const currentMonthLabel = document.getElementById('currentMonthLabel');
+    const headerTotalAmount = document.getElementById('headerTotalAmount');
+    const piggyWrapper = document.getElementById('piggyWrapper');
+    const piggyImg = document.getElementById('piggyImg');
+    const piggyAmountText = document.getElementById('piggyAmountText');
+    const gamanGrid = document.getElementById('gamanGrid');
+    const historyList = document.getElementById('historyList');
+
+    function getMonthKey() {
+      return `${currentYear}-${String(currentMonth).padStart(2, '0')}`;
+    }
+
+    function saveAll() {
+      localStorage.setItem(STORAGE_KEYS.BUTTONS, JSON.stringify(buttons));
+      localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(recordsByMonth));
+      localStorage.setItem(STORAGE_KEYS.GOALS, JSON.stringify(goalsByMonth));
+    }
+
+    function formatYen(num) {
+      return Number(num).toLocaleString('ja-JP') + '円';
+    }
+
+    function getCurrentMonthRecords() {
+      return recordsByMonth[getMonthKey()] || [];
+    }
+
+    function getCurrentMonthTotal() {
+      return getCurrentMonthRecords().reduce((sum, item) => sum + item.amount, 0);
+    }
+
+    function getCurrentMonthGoal() {
+      return goalsByMonth[getMonthKey()] || 20000;
+    }
+
+    // 貯金箱画像更新（目標達成で金色へ）
+    function updatePiggyAppearance(total) {
+      const goal = getCurrentMonthGoal();
+      const isAchieved = goal > 0 && total >= goal;
+      const targetSrc = isAchieved ? 'img_piggy-bank-gold.png' : 'img_piggy-bank-pink.png';
+      const fallbackSrc = isAchieved ? FALLBACK_GOLD_SVG : FALLBACK_PINK_SVG;
+
+      piggyImg.onerror = () => {
+        piggyImg.onerror = null;
+        piggyImg.src = fallbackSrc;
+      };
+      piggyImg.src = targetSrc;
+    }
+
+    // 金額カウントアップアニメーション
+    function animateAmount(targetTotal) {
+      if (countAnimId) cancelAnimationFrame(countAnimId);
+      const start = displayedAmount;
+      const diff = targetTotal - start;
+      if (diff === 0) {
+        piggyAmountText.textContent = formatYen(targetTotal);
+        headerTotalAmount.textContent = formatYen(targetTotal);
+        return;
+      }
+      const duration = 380;
+      const startTime = performance.now();
+
+      function step(currentTime) {
+        const elapsed = currentTime - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const ease = 1 - Math.pow(1 - progress, 3);
+        const currentVal = Math.round(start + diff * ease);
+
+        piggyAmountText.textContent = formatYen(currentVal);
+        headerTotalAmount.textContent = formatYen(currentVal);
+
+        if (progress < 1) {
+          countAnimId = requestAnimationFrame(step);
+        } else {
+          displayedAmount = targetTotal;
+          piggyAmountText.textContent = formatYen(targetTotal);
+          headerTotalAmount.textContent = formatYen(targetTotal);
+        }
+      }
+      countAnimId = requestAnimationFrame(step);
+    }
+
+    // コイン投入アニメーション
+    function playCoinAnimation(sourceEl) {
+      const btnRect = sourceEl.getBoundingClientRect();
+      const piggyRect = piggyWrapper.getBoundingClientRect();
+
+      const coin = document.createElement('div');
+      coin.className = 'flying-coin';
+      coin.textContent = '¥';
+      document.body.appendChild(coin);
+
+      const startX = btnRect.left + btnRect.width / 2 - 14;
+      const startY = btnRect.top + btnRect.height / 2 - 14;
+      const endX = piggyRect.left + piggyRect.width / 2 - 14;
+      const endY = piggyRect.top + piggyRect.height * 0.3 - 14;
+
+      coin.style.left = `${startX}px`;
+      coin.style.top = `${startY}px`;
+
+      const anim = coin.animate([
+        { transform: 'translate(0, 0) scale(0.8)', opacity: 1 },
+        { transform: `translate(${(endX - startX) * 0.5}px, ${Math.min(startY, endY) - startY - 60}px) scale(1.2)`, opacity: 1, offset: 0.5 },
+        { transform: `translate(${endX - startX}px, ${endY - startY}px) scale(0.5)`, opacity: 0 }
+      ], {
+        duration: 420,
+        easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)'
+      });
+
+      anim.onfinish = () => {
+        coin.remove();
+        piggyWrapper.classList.remove('shake');
+        void piggyWrapper.offsetWidth;
+        piggyWrapper.classList.add('shake');
+      };
+    }
+
+    // ガマン記録を追加
+    function recordGaman(btnObj, cardEl) {
+      const key = getMonthKey();
+      if (!recordsByMonth[key]) recordsByMonth[key] = [];
+
+      const d = new Date();
+      const dateStr = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+      recordsByMonth[key].unshift({
+        id: 'rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        label: btnObj.label,
+        amount: btnObj.amount,
+        date: dateStr
+      });
+
+      saveAll();
+      playCoinAnimation(cardEl);
+
+      const newTotal = getCurrentMonthTotal();
+      animateAmount(newTotal);
+      updatePiggyAppearance(newTotal);
+      renderHistory();
+    }
+
+    // 長押しドラッグ並び替え＋ボタン描画
+    function renderButtons() {
+      gamanGrid.innerHTML = '';
+
+      buttons.forEach((btn, index) => {
+        const card = document.createElement('div');
+        card.className = 'gaman-card';
+        card.dataset.index = index;
+
+        card.innerHTML = `
+          <button class="card-delete-btn" aria-label="削除">×</button>
+          <div class="gaman-label">${escapeHtml(btn.label)}</div>
+          <div class="gaman-amount">＋${formatYen(btn.amount)}</div>
+        `;
+
+        // 削除ボタン
+        const delBtn = card.querySelector('.card-delete-btn');
+        delBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+        delBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openConfirmModal(
+            'ボタンを削除',
+            `「${btn.label}（＋${formatYen(btn.amount)}）」をボタン一覧から削除しますか？`,
+            () => {
+              buttons.splice(index, 1);
+              saveAll();
+              renderButtons();
+            }
+          );
+        });
+
+        // 長押しドラッグ＆通常タップ制御
+        let pressTimer = null;
+        let isDragging = false;
+        let dragClone = null;
+        let startX = 0;
+        let startY = 0;
+        let offsetX = 0;
+        let offsetY = 0;
+
+        const clearPress = () => {
+          if (pressTimer) {
+            clearTimeout(pressTimer);
+            pressTimer = null;
+          }
+        };
+
+        card.addEventListener('pointerdown', (e) => {
+          if (e.target === delBtn) return;
+          startX = e.clientX;
+          startY = e.clientY;
+          const rect = card.getBoundingClientRect();
+          offsetX = e.clientX - rect.left;
+          offsetY = e.clientY - rect.top;
+
+          pressTimer = setTimeout(() => {
+            isDragging = true;
+            if (navigator.vibrate) navigator.vibrate(30);
+
+            card.classList.add('dragging-source');
+            dragClone = card.cloneNode(true);
+            dragClone.classList.remove('dragging-source');
+            dragClone.classList.add('drag-clone');
+            dragClone.style.width = `${rect.width}px`;
+            dragClone.style.height = `${rect.height}px`;
+            dragClone.style.left = `${rect.left}px`;
+            dragClone.style.top = `${rect.top}px`;
+            document.body.appendChild(dragClone);
+          }, 350);
+        });
+
+        card.addEventListener('pointermove', (e) => {
+          if (!isDragging) {
+            if (Math.hypot(e.clientX - startX, e.clientY - startY) > 8) {
+              clearPress();
+            }
+            return;
+          }
+
+          e.preventDefault();
+          if (dragClone) {
+            dragClone.style.left = `${e.clientX - offsetX}px`;
+            dragClone.style.top = `${e.clientY - offsetY}px`;
+          }
+
+          // 下にあるカードを検出して入れ替え
+          const targetEl = document.elementFromPoint(e.clientX, e.clientY);
+          const targetCard = targetEl ? targetEl.closest('.gaman-card') : null;
+          if (targetCard && targetCard !== card) {
+            const fromIdx = Number(card.dataset.index);
+            const toIdx = Number(targetCard.dataset.index);
+            if (!isNaN(fromIdx) && !isNaN(toIdx) && fromIdx !== toIdx) {
+              const moved = buttons.splice(fromIdx, 1)[0];
+              buttons.splice(toIdx, 0, moved);
+              saveAll();
+              renderButtons();
+              // 再描画後もドラッグ継続できるようクローンのみ維持
+              const newSource = gamanGrid.children[toIdx];
+              if (newSource) newSource.classList.add('dragging-source');
+            }
+          }
+        });
+
+        const endPointer = (e) => {
+          clearPress();
+          if (isDragging) {
+            isDragging = false;
+            if (dragClone) {
+              dragClone.remove();
+              dragClone = null;
+            }
+            document.querySelectorAll('.dragging-source').forEach(el => el.classList.remove('dragging-source'));
+            renderButtons();
+            return;
+          }
+
+          // 通常タップ時（指が大きく動いていなければ記録）
+          if (e.type === 'pointerup' && Math.hypot(e.clientX - startX, e.clientY - startY) < 10) {
+            recordGaman(btn, card);
+          }
+        };
+
+        card.addEventListener('pointerup', endPointer);
+        card.addEventListener('pointercancel', endPointer);
+
+        gamanGrid.appendChild(card);
+      });
+    }
+
+    // 今月のガマン履歴を描画
+    function renderHistory() {
+      const records = getCurrentMonthRecords();
+      historyList.innerHTML = '';
+
+      if (records.length === 0) {
+        historyList.innerHTML = '<li class="empty-state">今月の記録はまだありません</li>';
+        return;
+      }
+
+      records.forEach((rec, idx) => {
+        const li = document.createElement('li');
+        li.className = 'history-item';
+        li.innerHTML = `
+          <div class="history-left">
+            <span class="history-title">${escapeHtml(rec.label)}</span>
+            <span class="history-date">${escapeHtml(rec.date)}</span>
+          </div>
+          <div class="history-right">
+            <span class="history-amount">＋${formatYen(rec.amount)}</span>
+            <button class="history-del-btn" aria-label="履歴取消">×</button>
+          </div>
+        `;
+
+        li.querySelector('.history-del-btn').addEventListener('click', () => {
+          openConfirmModal(
+            '履歴の取り消し',
+            `「${rec.label}（＋${formatYen(rec.amount)}）」の記録を取り消しますか？`,
+            () => {
+              recordsByMonth[getMonthKey()].splice(idx, 1);
+              saveAll();
+              const newTotal = getCurrentMonthTotal();
+              animateAmount(newTotal);
+              updatePiggyAppearance(newTotal);
+              renderHistory();
+            }
+          );
+        });
+
+        historyList.appendChild(li);
+      });
+    }
+
+    // 画面全体更新
+    function updateScreen(animate = false) {
+      currentMonthLabel.textContent = `${currentYear}年${currentMonth}月`;
+      const total = getCurrentMonthTotal();
+      if (animate) {
+        animateAmount(total);
+      } else {
+        displayedAmount = total;
+        piggyAmountText.textContent = formatYen(total);
+        headerTotalAmount.textContent = formatYen(total);
+      }
+      updatePiggyAppearance(total);
+      renderButtons();
+      renderHistory();
+    }
+
+    // 月移動
+    document.getElementById('prevMonthBtn').addEventListener('click', () => {
+      currentMonth--;
+      if (currentMonth < 1) {
+        currentMonth = 12;
+        currentYear--;
+      }
+      updateScreen(false);
+    });
+
+    document.getElementById('nextMonthBtn').addEventListener('click', () => {
+      currentMonth++;
+      if (currentMonth > 12) {
+        currentMonth = 1;
+        currentYear++;
+      }
+      updateScreen(false);
+    });
+
+    // 目標設定モーダル
+    const goalModal = document.getElementById('goalModal');
+    const goalInput = document.getElementById('goalInput');
+
+    document.getElementById('openGoalModalBtn').addEventListener('click', () => {
+      goalInput.value = getCurrentMonthGoal();
+      goalModal.classList.add('active');
+    });
+
+    document.getElementById('closeGoalModalBtn').addEventListener('click', () => {
+      goalModal.classList.remove('active');
+    });
+
+    document.getElementById('saveGoalBtn').addEventListener('click', () => {
+      const val = parseInt(goalInput.value, 10);
+      if (!isNaN(val) && val >= 0) {
+        goalsByMonth[getMonthKey()] = val;
+        saveAll();
+        updatePiggyAppearance(getCurrentMonthTotal());
+      }
+      goalModal.classList.remove('active');
+    });
+
+    // 項目追加モーダル
+    const addModal = document.getElementById('addModal');
+    const itemNameInput = document.getElementById('itemNameInput');
+    const itemAmountInput = document.getElementById('itemAmountInput');
+
+    document.getElementById('openAddModalBtn').addEventListener('click', () => {
+      itemNameInput.value = '';
+      itemAmountInput.value = '';
+      addModal.classList.add('active');
+    });
+
+    document.getElementById('closeAddModalBtn').addEventListener('click', () => {
+      addModal.classList.remove('active');
+    });
+
+    document.getElementById('saveItemBtn').addEventListener('click', () => {
+      const name = itemNameInput.value.trim();
+      const amount = parseInt(itemAmountInput.value, 10);
+      if (!name || isNaN(amount) || amount <= 0) return;
+
+      buttons.push({
+        id: 'btn_' + Date.now(),
+        label: name,
+        amount: amount
+      });
+      saveAll();
+      renderButtons();
+      addModal.classList.remove('active');
+    });
+
+    // 削除確認モーダル
+    const confirmModal = document.getElementById('confirmModal');
+    const confirmTitle = document.getElementById('confirmTitle');
+    const confirmDesc = document.getElementById('confirmDesc');
+
+    function openConfirmModal(title, desc, onConfirm) {
+      confirmTitle.textContent = title;
+      confirmDesc.textContent = desc;
+      pendingConfirmAction = onConfirm;
+      confirmModal.classList.add('active');
+    }
+
+    document.getElementById('cancelConfirmBtn').addEventListener('click', () => {
+      confirmModal.classList.remove('active');
+      pendingConfirmAction = null;
+    });
+
+    document.getElementById('executeConfirmBtn').addEventListener('click', () => {
+      if (pendingConfirmAction) pendingConfirmAction();
+      confirmModal.classList.remove('active');
+      pendingConfirmAction = null;
+    });
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      })[m]);
+    }
+
+    // 初期化
+    updateScreen(false);
+
+    // PWA Service Worker 登録
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+          console.log('ServiceWorker registration failed:', err);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
